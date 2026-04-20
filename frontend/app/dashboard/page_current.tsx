@@ -52,7 +52,7 @@ export default function Dashboard() {
         if (!user?.id) return;
         setIsLoadingData(true);
         try {
-            const res = await fetch(`http://localhost:5000/api/user/dashboard/${user.id}`);
+            const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/user/dashboard/${user.id}`);
             const data = await res.json();
             if (data.status === 'success') {
                 setInterviews(data.interviews);
@@ -245,7 +245,7 @@ export default function Dashboard() {
         e.preventDefault();
         setSaving(true);
         try {
-            const res = await fetch('http://localhost:5000/api/user/profile/update', {
+            const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/user/profile/update`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ id: user?.id, ...profileData })
@@ -265,7 +265,7 @@ export default function Dashboard() {
         if (confirmAgain !== 'DELETE') return;
         setSaving(true);
         try {
-            const res = await fetch('http://localhost:5000/api/user/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: user?.id }) });
+            const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/user/delete`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: user?.id }) });
             const data = await res.json();
             if (data.status === 'success') { logout(); router.push('/'); }
             else setMessage('❌ Failed to delete');
@@ -432,7 +432,7 @@ export default function Dashboard() {
                                                         <td className="px-8 py-4 font-bold text-sm">Full Mock</td>
                                                         <td className="px-8 py-4 text-xs text-[var(--text-muted)] font-medium">{new Date(inv.date).toLocaleDateString()}</td>
                                                         <td className="px-8 py-4 text-right">
-                                                            <button onClick={() => window.location.href = `http://localhost:5000/api/download_report?id=${inv.id}`} className="p-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-all"><Download size={14} /></button>
+                                                            <button onClick={() => window.location.href = `${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/download_report?id=${inv.id}`} className="p-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-all"><Download size={14} /></button>
                                                         </td>
                                                     </tr>
                                                 ))

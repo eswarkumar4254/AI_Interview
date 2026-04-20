@@ -166,7 +166,7 @@ export default function AdminDashboard() {
 
     const fetchStats = async () => {
         try {
-            const res = await fetch('http://localhost:5000/api/admin/stats', {
+            const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/admin/stats`, {
                 headers: getAdminHeaders()
             });
             if (res.status === 401 || res.status === 403) {
@@ -186,7 +186,7 @@ export default function AdminDashboard() {
 
     const fetchCandidates = async () => {
         try {
-            const res = await fetch('http://localhost:5000/api/admin/candidates', {
+            const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/admin/candidates`, {
                 headers: getAdminHeaders()
             });
             if (res.status === 401 || res.status === 403) {
@@ -207,7 +207,7 @@ export default function AdminDashboard() {
 
     const fetchInterviews = async () => {
         try {
-            const res = await fetch('http://localhost:5000/api/admin/interviews', {
+            const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/admin/interviews`, {
                 headers: getAdminHeaders()
             });
             if (res.status === 401 || res.status === 403) {
@@ -227,7 +227,7 @@ export default function AdminDashboard() {
     const handleDeleteCandidate = async (id: number) => {
         if (!confirm("Are you sure you want to delete this candidate? This action cannot be undone.")) return;
         try {
-            const res = await fetch(`http://localhost:5000/api/admin/candidate/${id}`, {
+            const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/admin/candidate/${id}`, {
                 method: 'DELETE',
                 headers: getAdminHeaders()
             });
@@ -305,7 +305,7 @@ export default function AdminDashboard() {
 
     const fetchCandidateHistory = async (userId: number) => {
         try {
-            const res = await fetch(`http://localhost:5000/api/user/dashboard/${userId}`);
+            const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/user/dashboard/${userId}`);
             const data = await res.json();
             if (data.status === 'success') {
                 setCandidateHistory(data.interviews);
@@ -330,7 +330,7 @@ export default function AdminDashboard() {
         }
         setIsUpdating(true);
         try {
-            const res = await fetch('http://localhost:5000/api/auth/reset-password', {
+            const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/auth/reset-password`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -1147,7 +1147,7 @@ export default function AdminDashboard() {
                                             <div>
                                                 <p className="text-[10px] font-bold text-[var(--text-muted)] uppercase mb-1">Resume</p>
                                                 <button
-                                                    onClick={() => secureDownload(`http://localhost:5000/api/admin/download-resume/${selectedCandidate.id}`, `resume_${selectedCandidate.name.replace(/\s+/g, '_')}.pdf`)}
+                                                    onClick={() => secureDownload(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/admin/download-resume/${selectedCandidate.id}`, `resume_${selectedCandidate.name.replace(/\s+/g, '_')}.pdf`)}
                                                     className="text-sm font-bold text-indigo-600 hover:underline flex items-center gap-1 bg-transparent border-none p-0 cursor-pointer"
                                                 >
                                                     Download PDF <Download size={14} />
@@ -1178,7 +1178,7 @@ export default function AdminDashboard() {
                                                                 <td className="px-5 py-3 text-center">
                                                                     {h.video_path ? (
                                                                         <button 
-                                                                            onClick={() => setVideoToPlay(`http://localhost:5000/api/video/stream/${h.id}`)}
+                                                                            onClick={() => setVideoToPlay(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/video/stream/${h.id}`)}
                                                                             className="p-1.5 bg-indigo-50 text-indigo-600 rounded-lg hover:bg-indigo-600 hover:text-white transition-all shadow-sm"
                                                                             title="Watch Recording"
                                                                         >
@@ -1189,7 +1189,7 @@ export default function AdminDashboard() {
                                                                     )}
                                                                 </td>
                                                                 <td className="px-5 py-3">
-                                                                    <button onClick={() => secureDownload(`http://localhost:5000/api/admin/candidate/${selectedCandidate.id}/best_report`, `report_${selectedCandidate.name.replace(/\s+/g, '_')}.pdf`)} className="text-[10px] font-bold text-blue-500 hover:underline bg-transparent border-none p-0 cursor-pointer">Download</button>
+                                                                    <button onClick={() => secureDownload(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/admin/candidate/${selectedCandidate.id}/best_report`, `report_${selectedCandidate.name.replace(/\s+/g, '_')}.pdf`)} className="text-[10px] font-bold text-blue-500 hover:underline bg-transparent border-none p-0 cursor-pointer">Download</button>
                                                                 </td>
                                                             </tr>
                                                         )) : (
@@ -1223,7 +1223,7 @@ export default function AdminDashboard() {
                                     <button onClick={() => handleDeleteCandidate(selectedCandidate.id)} className="px-5 py-2.5 rounded-xl font-bold text-sm bg-red-50 text-red-600 hover:bg-red-100 transition-colors">Delete Candidate</button>
                                     <button onClick={() => setSelectedCandidate(null)} className="px-5 py-2.5 rounded-xl font-bold text-sm hover:bg-[var(--nav-bg)] transition-colors">Close</button>
                                     <button
-                                        onClick={() => secureDownload(`http://localhost:5000/api/admin/candidate/${selectedCandidate.id}/best_report`, `report_${selectedCandidate.name.replace(/\s+/g, '_')}.pdf`)}
+                                        onClick={() => secureDownload(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/admin/candidate/${selectedCandidate.id}/best_report`, `report_${selectedCandidate.name.replace(/\s+/g, '_')}.pdf`)}
                                         className="px-5 py-2.5 rounded-xl font-bold text-sm bg-indigo-600 text-white hover:bg-indigo-700 shadow-lg shadow-indigo-500/20 transition-all flex items-center justify-center"
                                     >
                                         View Full Report

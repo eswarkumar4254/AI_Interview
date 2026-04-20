@@ -413,7 +413,7 @@ function HomeContent() {
       try {
         setTranscript('');
         setInterimTranscript('');
-        await fetch("http://localhost:5000/api/interview/answer", {
+        await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/interview/answer`, {
           method: "POST",
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -986,7 +986,7 @@ function HomeContent() {
 
           try {
             console.log("⏳ Sending audio to Whisper for high-accuracy processing...");
-            const transRes = await fetch("http://localhost:5000/api/transcribe", {
+            const transRes = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/transcribe`, {
               method: "POST",
               body: formData
             });
@@ -1032,7 +1032,7 @@ function HomeContent() {
     const isIcebreaker = ['warmup', 'general', 'intro'].includes(phase);
 
     try {
-      const res = await fetch("http://localhost:5000/api/interview/answer", {
+      const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/interview/answer`, {
         method: "POST",
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1112,7 +1112,7 @@ function HomeContent() {
   const fetchNextQuestion = async (cat: string) => {
     setFetchingQuestion(true);
     try {
-      const apiUrl = `http://localhost:5000/api/interview/question?category=${cat}&user_id=${user?.id || ''}&section=${searchParams?.get('section') || ''}&mode=${searchParams?.get('mode') || ''}`;
+      const apiUrl = `${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/interview/question?category=${cat}&user_id=${user?.id || ''}&section=${searchParams?.get('section') || ''}&mode=${searchParams?.get('mode') || ''}`;
       const res = await fetch(apiUrl);
       if (res.status === 403) {
         const errData = await res.json().catch(() => ({}));
@@ -1148,7 +1148,7 @@ function HomeContent() {
   const startCodingRound = async () => {
     setLoading(true);
     try {
-      const res = await fetch("http://localhost:5000/api/get_problems");
+      const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/get_problems`);
       const data = await res.json();
       if (data.status === 'success' && data.problems.length > 0) {
         // Select 2 random coding questions dynamically
@@ -1230,7 +1230,7 @@ function HomeContent() {
     setLoading(true);
 
     try {
-      const res = await fetch("http://localhost:5000/api/submit_code", {
+      const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/submit_code`, {
         method: "POST",
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1267,7 +1267,7 @@ function HomeContent() {
 
     console.log(isManual ? "📥 Manual report request..." : "📥 Auto-downloading report...");
 
-    let url = "http://localhost:5000/api/download_report";
+    let url = `${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/download_report`;
     if (interviewId) {
       url += `?id=${interviewId}`;
     }
@@ -1300,7 +1300,7 @@ function HomeContent() {
     speak(reason, async () => {
       // Generate report in backend before showing termination screen
       try {
-        const res = await fetch("http://localhost:5000/api/interview/finish", {
+        const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/interview/finish`, {
           method: "POST",
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ user_id: user?.id })
@@ -1313,7 +1313,7 @@ function HomeContent() {
             setInterviewId(data.interview_id);
           }
           setStage("results");
-          fetch("http://localhost:5000/proctor/stop", { method: "POST" }).catch(() => {});
+          fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/proctor/stop`, { method: "POST" }).catch(() => {});
         }
       } catch (e) { console.error("Error finishing interview:", e); }
 
@@ -1363,7 +1363,7 @@ function HomeContent() {
 
         fullscreenWarnCountRef.current += 1;
 
-        fetch("http://localhost:5000/proctor/event", {
+        fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/proctor/event`, {
           method: "POST", headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             type: "FULLSCREEN_EXIT",
@@ -1401,7 +1401,7 @@ function HomeContent() {
       if (isHidden) {
         if (showTabSwitchWarnRef.current) return;
         tabSwitchCountRef.current += 1;
-        fetch("http://localhost:5000/proctor/event", {
+        fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/proctor/event`, {
           method: "POST", headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             type: "TAB_SWITCH",
@@ -1544,7 +1544,7 @@ function HomeContent() {
 
       // poll every 2s for backend-triggered termination (ID fraud)
       try {
-        const res = await fetch("http://localhost:5000/proctor/status");
+        const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/proctor/status`);
         const data = await res.json();
         const activeProctoringStages = ['calibration', 'instructions', 'interview', 'code'];
         if (data.should_terminate && activeProctoringStages.includes(stage)) {
@@ -1567,7 +1567,7 @@ function HomeContent() {
       canvas.getContext('2d')?.drawImage(activeVideo, 0, 0, 640, 480);
       const img = canvas.toDataURL('image/jpeg', 0.8);
       try {
-        const res = await fetch("http://localhost:5000/proctor/process_frame", {
+        const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/proctor/process_frame`, {
           method: "POST", headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: img })
         });
         const data = await res.json();
@@ -1908,14 +1908,14 @@ function HomeContent() {
     if (bypass) formData.append('bypass_name_check', 'true');
 
     try {
-      const res = await fetch('http://localhost:5000/api/upload_resume', {
+      const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/upload_resume`, {
         method: 'POST',
         body: formData
       });
       const data = await res.json();
       if (data.status === 'success') {
         // Start proctoring
-        await fetch('http://localhost:5000/proctor/start', { method: 'POST' });
+        await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/proctor/start`, { method: 'POST' });
 
         // Enter fullscreen BEFORE changing stage — prevents speak() deferral race condition
         // (when stage becomes 'verification', the fullscreen enforcement kicks in and speak() gets deferred
@@ -1986,7 +1986,7 @@ function HomeContent() {
 
     try {
       setVerifyStatus("Comparing with database records...");
-      const res = await fetch("http://localhost:5000/api/auth/verify_face", {
+      const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/auth/verify_face`, {
         method: "POST", headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ user_id: user?.id, image: img })
       });
@@ -2001,7 +2001,7 @@ function HomeContent() {
         }, true);
 
         // Signal proctoring reset
-        fetch("http://localhost:5000/proctor/reset", { method: "POST" }).catch(() => { });
+        fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/proctor/reset`, { method: "POST" }).catch(() => { });
 
         setTimeout(() => {
           setStage('calibration');
@@ -2052,7 +2052,7 @@ function HomeContent() {
       const finalUserAns = (transcript.trim() + " " + interimTranscript.trim()).trim();
       if (finalUserAns && finalUserAns.length > 5 && (stage === 'interview' || stage === 'code')) {
         console.log("📝 Submitting final partial answer before ending...");
-        await fetch("http://localhost:5000/api/interview/answer", {
+        await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/interview/answer`, {
           method: "POST",
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ question: question, answer: finalUserAns })
@@ -2060,7 +2060,7 @@ function HomeContent() {
       }
 
       // 2. Conclude the interview session
-      const res = await fetch("http://localhost:5000/api/interview/finish", {
+      const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/interview/finish`, {
         method: "POST",
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ user_id: user?.id })
@@ -2073,7 +2073,7 @@ function HomeContent() {
         // 3. Professional Closing
         speak("Thank you for your time. The interview session is now concluded. Your performance report is being finalized.", () => {
           setStage('results');
-          fetch("http://localhost:5000/proctor/stop", { method: "POST" }).catch(() => {});
+          fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/proctor/stop`, { method: "POST" }).catch(() => {});
           if (document.fullscreenElement) {
             document.exitFullscreen().catch(() => { });
           }
@@ -2083,7 +2083,7 @@ function HomeContent() {
         // Fallback for stage change
         setTimeout(() => {
           setStage('results');
-          fetch("http://localhost:5000/proctor/stop", { method: "POST" }).catch(() => {});
+          fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/proctor/stop`, { method: "POST" }).catch(() => {});
           if (document.fullscreenElement) {
             document.exitFullscreen().catch(() => { });
           }
@@ -3160,8 +3160,8 @@ function HomeContent() {
 
                     // Step 2: Set up interview state
                     hasStartedRef.current = true;
-                    fetch("http://localhost:5000/proctor/reset", { method: "POST" }).catch(() => { });
-                    fetch("http://localhost:5000/api/interview/reset", { method: "POST" }).catch(() => { });
+                    fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/proctor/reset`, { method: "POST" }).catch(() => { });
+                    fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/interview/reset`, { method: "POST" }).catch(() => { });
 
                     const freshPhases = [
                       'greeting',

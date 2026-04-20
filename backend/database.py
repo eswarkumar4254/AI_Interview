@@ -16,48 +16,43 @@ bcrypt = Bcrypt()
 
 def get_db_connection():
     """
-    Returns a database connection and the type ('postgres' or 'sqlite').
-    Strictly follows the preferred order: Variables -> URL -> SQLite Fallback.
+    Returns a PostgreSQL database connection. 
+    Strictly uses PGAdmin/PostgreSQL as requested. (No SQLite fallback).
     """
-    # 1. Try connecting using individual variables (Highly Specific)
-    db_host = os.environ.get('DB_HOST')
-    if db_host and psycopg2:
-        try:
-            port = int(os.environ.get('DB_PORT', 5432))
-            conn = psycopg2.connect(
-                host=db_host,
-                user=os.environ.get('DB_USER'),
-                password=os.environ.get('DB_PASSWORD'),
-                dbname=os.environ.get('DB_NAME'),
-                port=port,
-                connect_timeout=5  # Don't hang the app
-            )
-            return conn, 'postgres'
-        except Exception as e:
-            print(f"⚠️ PostgreSQL Var Connection Failed: {e}. Trying DATABASE_URL...")
+    if not psycopg2:
+        raise ImportError("❌ 'psycopg2' is missing. Try: pip install psycopg2-binary")
 
-    # 2. Try connecting using DATABASE_URL string (Cloud Native)
-    db_url = os.environ.get('DATABASE_URL')
-    if db_url and psycopg2:
-        try:
-            conn = psycopg2.connect(db_url, connect_timeout=5)
-            return conn, 'postgres'
-        except Exception as e:
-            print(f"⚠️ PostgreSQL URL Connection Failed: {e}. Falling back to Local SQLite.")
-    
-    # 3. Final Fallback to SQLite (Development/Offline Mode)
-    # Prefer DB in the backend directory where it was initialized
-    current_dir = os.path.dirname(os.path.abspath(__file__))
-    db_path = os.path.join(current_dir, DB_NAME)
-    
-    # If not in backend, check project root as fallback
-    if not os.path.exists(db_path):
-        project_root = os.path.dirname(current_dir)
-        db_path = os.path.join(project_root, DB_NAME)
+    # Load from Environment
+    db_host = os.environ.get('DB_HOST', 'localhost')
+    db_user = os.environ.get('DB_USER', 'postgres')
+    db_pass = os.environ.get('DB_PASSWORD', 'admin123')
+    db_name = os.environ.get('DB_NAME', 'ai_interviewer')
+    db_port = int(os.environ.get('DB_PORT', 5432))
+
+    try:
+        # 1. Primary: Use Individual Vars
+        conn = psycopg2.connect(
+            host=db_host,
+            user=db_user,
+            password=db_pass,
+            dbname=db_name,
+            port=db_port,
+            connect_timeout=5
+        )
+        return conn, 'postgres'
+    except Exception as e:
+        print(f"⚠️ PostgreSQL Var Connection Failed: {e}")
         
-    conn = sqlite3.connect(db_path)
-    conn.row_factory = sqlite3.Row
-    return conn, 'sqlite'
+        # 2. Fallback: Use DATABASE_URL
+        db_url = os.environ.get('DATABASE_URL')
+        if db_url:
+            try:
+                conn = psycopg2.connect(db_url, connect_timeout=5)
+                return conn, 'postgres'
+            except Exception as e2:
+                 raise ConnectionError(f"❌ PostgreSQL Connection Error. Check PGAdmin and your .env file.\nVar Error: {e}\nURL Error: {e2}")
+        
+        raise ConnectionError(f"❌ PostgreSQL Connection Failed ({db_host}:{db_port}). Ensure PGAdmin is running and the database '{db_name}' exists. Error: {e}")
 
 
 def init_db(app):
@@ -131,6 +126,7 @@ def init_db(app):
                 experience JSONB,
                 education JSONB,
                 projects JSONB,
+                ats_score REAL DEFAULT 0.0,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         ''')
@@ -145,111 +141,15 @@ def init_db(app):
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS interviews_remaining INTEGER DEFAULT 0",
             "ALTER TABLE interviews ADD COLUMN IF NOT EXISTS video_path TEXT",
             "ALTER TABLE interviews ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'started'",
-            "ALTER TABLE interviews ADD COLUMN IF NOT EXISTS module_name TEXT"
+            "ALTER TABLE interviews ADD COLUMN IF NOT EXISTS module_name TEXT",
+            "ALTER TABLE resumes ADD COLUMN IF NOT EXISTS ats_score REAL DEFAULT 0.0"
         ]
         for mig in pg_migrations:
             try:
                 c.execute(mig)
             except Exception as e:
                 print(f"PostgreSQL Migration Error: {e}")
-    else:
-        # SQLite Schema
-        c.execute('''
-            CREATE TABLE IF NOT EXISTS users (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL,
-                email TEXT UNIQUE,
-                phone TEXT UNIQUE,
-                password TEXT NOT NULL,
-                photo TEXT, 
-                resume_path TEXT,
-                college_name TEXT,
-                resume_score REAL,
-                plan_id TEXT DEFAULT 'free',
-                interviews_remaining INTEGER DEFAULT 0,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-        ''')
-        
-        c.execute('''
-            CREATE TABLE IF NOT EXISTS interviews (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-                date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                overall_score REAL,
-                details TEXT,
-                video_path TEXT,
-                status TEXT DEFAULT 'started',
-                module_name TEXT
-            )
-        ''')
-        
-        # Migrations for SQLite (Columns added later)
-        migrations = [
-            "ALTER TABLE users ADD COLUMN photo TEXT",
-            "ALTER TABLE users ADD COLUMN college_name TEXT",
-            "ALTER TABLE users ADD COLUMN role TEXT DEFAULT 'candidate'",
-            "ALTER TABLE users ADD COLUMN year TEXT",
-            "ALTER TABLE users ADD COLUMN register_no TEXT",
-            "ALTER TABLE users ADD COLUMN branch TEXT",
-            "ALTER TABLE users ADD COLUMN domain TEXT",
-            "ALTER TABLE users ADD COLUMN resume_score REAL",
-            "ALTER TABLE users ADD COLUMN plan_id TEXT DEFAULT 'free'",
-            "ALTER TABLE users ADD COLUMN interviews_remaining INTEGER DEFAULT 0",
-            "ALTER TABLE interviews ADD COLUMN video_path TEXT",
-            "ALTER TABLE interviews ADD COLUMN status TEXT DEFAULT 'started'"
-        ]
-        for mig in migrations:
-            try:
-                c.execute(mig)
-            except sqlite3.OperationalError:
-                pass 
-            try:
-                c.execute("ALTER TABLE interviews ADD COLUMN module_name TEXT")
-            except sqlite3.OperationalError:
-                pass 
-            try:
-                c.execute("ALTER TABLE users ADD COLUMN interviews_remaining INTEGER DEFAULT 1")
-            except sqlite3.OperationalError:
-                pass 
-            try:
-                c.execute("ALTER TABLE users ADD COLUMN resume_score REAL")
-            except sqlite3.OperationalError:
-                pass 
-            try:
-                c.execute("ALTER TABLE interviews ADD COLUMN status TEXT DEFAULT 'started'")
-            except sqlite3.OperationalError:
-                pass 
-            try:
-                c.execute("ALTER TABLE interviews ADD COLUMN video_path TEXT")
-            except sqlite3.OperationalError:
-                pass 
-
-        c.execute('''
-            CREATE TABLE IF NOT EXISTS resumes (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-                name TEXT,
-                email TEXT,
-                phone TEXT,
-                linkedin TEXT,
-                portfolio TEXT,
-                summary TEXT,
-                skills TEXT,
-                experience TEXT,
-                education TEXT,
-                projects TEXT,
-                ats_score REAL DEFAULT 0.0,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-        ''')
-        
-        # Add ats_score migration for SQLite
-        try:
-            c.execute("ALTER TABLE resumes ADD COLUMN ats_score REAL DEFAULT 0.0")
-        except:
-            pass
-    
+                
     # Add ats_score migration for Postgres (global check)
     if db_type == 'postgres':
         try:
@@ -462,7 +362,7 @@ def update_user_plan(user_id, plan_id):
     finally:
         conn.close()
 
-def update_user_profile(user_id, name, email, phone, college_name, year, photo=None, resume_path=None, register_no=None, branch=None):
+def update_user_profile(user_id, name, email, phone, college_name, year, photo=None, resume_path=None, register_no=None, branch=None, domain=None):
     conn, db_type = get_db_connection()
     c = conn.cursor()
     try:
@@ -493,12 +393,12 @@ def update_user_profile(user_id, name, email, phone, college_name, year, photo=N
     except Exception as e:
         err_msg = str(e).lower()
         if "unique" in err_msg or "duplicate" in err_msg:
-            return False, "Email or Phone already exists"
+            return False, "Email or Phone already exists for another user"
         return False, str(e)
     finally:
         conn.close()
 
-def get_user_by_id(user_id):
+def get_user_row_by_id(user_id):
     conn, db_type = get_db_connection()
     if db_type == 'postgres':
         c = conn.cursor(cursor_factory=RealDictCursor)
@@ -509,13 +409,17 @@ def get_user_by_id(user_id):
     if db_type == 'postgres':
         query = query.replace('?', '%s')
 
-    c.execute(query, (user_id,))
-    user = c.fetchone()
-    conn.close()
-    
-    if user:
-        # Convert row to dict for consistent access
-        u = dict(user)
+    try:
+        c.execute(query, (user_id,))
+        user = c.fetchone()
+        return user
+    finally:
+        conn.close()
+
+def get_user_by_id(user_id):
+    user_row = get_user_row_by_id(user_id)
+    if user_row:
+        u = dict(user_row)
         return {
              "id": u['id'],
              "name": u['name'],
@@ -650,9 +554,11 @@ def get_user_interviews(user_id):
     if db_type == 'postgres':
         query = query.replace('?', '%s')
         
-    c.execute(query, (user_id,))
-    rows = c.fetchall()
-    conn.close()
+    try:
+        c.execute(query, (user_id,))
+        rows = c.fetchall()
+    finally:
+        conn.close()
     
     results = []
     for r in rows:
@@ -1076,53 +982,9 @@ def update_interview_video(interview_id, video_path):
     finally:
         conn.close()
 
-def decrement_user_credits(user_id):
-    conn, db_type = get_db_connection()
-    c = conn.cursor()
-    try:
-        query = "UPDATE users SET interviews_remaining = interviews_remaining - 1 WHERE id=? AND interviews_remaining > 0"
-        params = (user_id,)
-        if db_type == 'postgres':
-            query = query.replace('?', '%s')
-        c.execute(query, params)
-        conn.commit()
-        return c.rowcount > 0
-    except Exception as e:
-        print(f"Credit Decrement Error: {e}")
-        return False
-    finally:
-        conn.close()
-
-def has_interview_credits(user_id):
-    """Checks if a user has at least one interview remaining."""
-    conn, db_type = get_db_connection()
-    c = conn.cursor()
-    try:
-        query = "SELECT interviews_remaining FROM users WHERE id=?"
-        if db_type == 'postgres': query = query.replace('?', '%s')
-        c.execute(query, (user_id,))
-        row = c.fetchone()
-        return row and row[0] > 0
-    except: return False
-    finally: conn.close()
-
 def consume_interview_credit(user_id):
-    """Decrements a user's interview credits by 1."""
-    conn, db_type = get_db_connection()
-    c = conn.cursor()
-    try:
-        if db_type == 'postgres': 
-            query = "UPDATE users SET interviews_remaining = interviews_remaining - 1 WHERE id=%s AND interviews_remaining > 0"
-        else: 
-            query = "UPDATE users SET interviews_remaining = interviews_remaining - 1 WHERE id=? AND interviews_remaining > 0"
-        c.execute(query, (user_id,))
-        success = c.rowcount > 0
-        conn.commit()
-        return success
-    except Exception as e:
-        print(f"Error consuming credit: {e}")
-        return False
-    finally: conn.close()
+    """Alias for decrement_user_credits to maintain compat."""
+    return decrement_user_credits(user_id)
 
 # ==============================================================================
 # 📄 RESUME BUILDER DATABASE OPERATIONS

@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../auth-context';
 import { useRouter } from 'next/navigation';
-import { Search, Bell, User as UserIcon, Play, Filter, Calendar, LayoutDashboard, Settings, LogOut, Sun, Moon, BarChart, BarChart3, Camera, Upload, Download, X, Smartphone, School, FileText, Shield, PieChart as PieChartIcon, Activity, Award, CheckCircle, Star, TrendingUp, Flame, Lock, Zap, ArrowRight, Home, ArrowLeft, FileSearch, CheckCircle2, AlertCircle, ExternalLink, Brain, Layout, MessageSquare, Check, ChevronRight, Loader, CreditCard, ShieldAlert, Sparkles, FileSignature, Folder, Terminal, Crown, Video, Plus, Clock, MoreVertical, Target, Unlock, ChevronDown, History, Briefcase, GraduationCap, BookOpen, Code } from 'lucide-react';
+import { Search, Bell, User as UserIcon, Mail as MailIcon, Play, Filter, Calendar, LayoutDashboard, Settings, LogOut, Sun, Moon, BarChart, BarChart3, Camera, Upload, Download, X, Smartphone, School, FileText, Shield, PieChart as PieChartIcon, Activity, Award, CheckCircle, Star, TrendingUp, Flame, Lock, Zap, ArrowRight, Home, ArrowLeft, FileSearch, CheckCircle2, AlertCircle, ExternalLink, Brain, Layout, MessageSquare, Check, ChevronRight, Loader, CreditCard, ShieldAlert, Sparkles, FileSignature, Folder, Terminal, Crown, Video, Plus, Clock, MoreVertical, Target, Unlock, ChevronDown, History, Briefcase, GraduationCap, BookOpen, Code } from 'lucide-react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip, Legend, AreaChart, Area, XAxis, YAxis, CartesianGrid, Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis } from 'recharts';
 import { useRef } from 'react';
 import Link from 'next/link';
@@ -74,7 +74,7 @@ export default function Dashboard() {
         if (!authLoading && !user) {
             router.push('/');
         }
-        if (user) {
+        if (user?.id) {
             fetchInterviews();
             fetchDrills();
             fetchUserResumes();
@@ -83,16 +83,16 @@ export default function Dashboard() {
         // --- REAL-TIME SYNC ---
         // Refresh data when window is focused to ensure credits/plan are always up to date
         const handleFocus = () => {
-            if (user) fetchInterviews();
+            if (user?.id) fetchInterviews();
         };
         window.addEventListener('focus', handleFocus);
         return () => window.removeEventListener('focus', handleFocus);
-    }, [user, authLoading, router]);
+    }, [user?.id, authLoading]); // Use user.id to prevent infinite loop
 
     const fetchUserResumes = async () => {
         if (!user?.id) return;
         try {
-            const baseUrl = typeof window !== 'undefined' ? `http://${window.location.hostname}:5000` : 'http://localhost:5000';
+            const baseUrl = typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000');
             const res = await fetch(`${baseUrl}/api/resume?user_id=${user.id}`);
             const data = await res.json();
             if (Array.isArray(data)) {
@@ -124,7 +124,7 @@ export default function Dashboard() {
         if (!user?.id) return;
         setIsSavingResume(true);
         try {
-            const baseUrl = typeof window !== 'undefined' ? `http://${window.location.hostname}:5000` : 'http://localhost:5000';
+            const baseUrl = typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000');
             const isUpdate = !!resumeForm.id;
             const url = isUpdate ? `${baseUrl}/api/resume?id=${resumeForm.id}&user_id=${user.id}` : `${baseUrl}/api/resume`;
             const method = isUpdate ? "PUT" : "POST";
@@ -170,7 +170,7 @@ export default function Dashboard() {
     const handleDeleteResume = async (id: string) => {
         if (!user?.id || !confirm("Are you sure you want to delete this resume?")) return;
         try {
-            const baseUrl = typeof window !== 'undefined' ? `http://${window.location.hostname}:5000` : 'http://localhost:5000';
+            const baseUrl = typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000');
             await fetch(`${baseUrl}/api/resume?id=${id}&user_id=${user.id}`, { method: "DELETE" });
             fetchUserResumes();
         } catch (e) {
@@ -181,7 +181,7 @@ export default function Dashboard() {
     const handleDownloadPdf = async () => {
         if (!user?.id) return;
         try {
-            const baseUrl = typeof window !== 'undefined' ? `http://${window.location.hostname}:5000` : 'http://localhost:5000';
+            const baseUrl = typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000');
             const res = await fetch(`${baseUrl}/api/resume/builder`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -238,7 +238,7 @@ export default function Dashboard() {
     const fetchDrills = async () => {
         setIsDrillsLoading(true);
         try {
-            const res = await fetch(`${typeof window !== 'undefined' ? `http://${window.location.hostname}:5000` : 'http://localhost:5000'}/api/prep_drills`);
+            const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/prep_drills`);
             const data = await res.json();
             if (data.status === 'success') {
                 setDrills({
@@ -259,7 +259,7 @@ export default function Dashboard() {
         if (!user?.id) return;
         setIsLoadingData(true);
         try {
-            const res = await fetch(`${typeof window !== 'undefined' ? `http://${window.location.hostname}:5000` : 'http://localhost:5000'}/api/user/dashboard/${user.id}`);
+            const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/user/dashboard/${user.id}`);
             const data = await res.json();
             if (data.status === 'success') {
                 setInterviews(data.interviews);
@@ -789,7 +789,7 @@ export default function Dashboard() {
         e.preventDefault();
         setSaving(true);
         try {
-            const res = await fetch(`${typeof window !== 'undefined' ? `http://${window.location.hostname}:5000` : 'http://localhost:5000'}/api/user/profile/update`, {
+            const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/user/profile/update`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ id: user?.id, ...profileData })
@@ -809,7 +809,7 @@ export default function Dashboard() {
         if (confirmAgain !== 'DELETE') return;
         setSaving(true);
         try {
-            const res = await fetch(`${typeof window !== 'undefined' ? `http://${window.location.hostname}:5000` : 'http://localhost:5000'}/api/user/delete`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: user?.id }) });
+            const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/user/delete`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: user?.id }) });
             const data = await res.json();
             if (data.status === 'success') { logout(); router.push('/'); }
             else setMessage('❌ Failed to delete');
@@ -822,7 +822,8 @@ export default function Dashboard() {
         await new Promise(resolve => setTimeout(resolve, 2000));
 
         try {
-            const res = await fetch('http://localhost:5000/api/user/pay', {
+            const baseUrl = typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000');
+            const res = await fetch(`${baseUrl}/api/user/pay`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ user_id: user?.id, plan_id: 4 }) // Default to Diamond for dashboard upgrade
@@ -909,7 +910,7 @@ export default function Dashboard() {
                 
                 // Auto-save photo logic to make it active instantly
                 try {
-                    const res = await fetch(`${typeof window !== 'undefined' ? `http://${window.location.hostname}:5000` : 'http://localhost:5000'}/api/user/profile/update`, {
+                    const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/user/profile/update`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ id: user?.id, ...profileData, photo: photoSrc })
@@ -926,7 +927,8 @@ export default function Dashboard() {
         if (!user) return;
         setIsAnalyzing(true);
         try {
-            const res = await fetch(`http://localhost:5000/api/analyze_resume_ats?user_id=${user.id}`);
+            const baseUrl = typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000');
+            const res = await fetch(`${baseUrl}/api/analyze_resume_ats?user_id=${user.id}`);
             const data = await res.json();
             if (data.status === 'success') {
                 setAtsAnalysis(data.report);
@@ -995,7 +997,7 @@ export default function Dashboard() {
                                     if (item.isBypass) {
                                         // MANUALLY ALLOW ACCESS - DEVELOPER BYPASS
                                         try {
-                                            const apiUrl = typeof window !== 'undefined' ? `http://${window.location.hostname}:5000` : 'http://localhost:5000';
+                                            const apiUrl = typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000');
                                             const res = await fetch(`${apiUrl}/api/payment/verify`, {
                                                 method: 'POST',
                                                 headers: { 'Content-Type': 'application/json' },
@@ -1868,14 +1870,14 @@ export default function Dashboard() {
                                                         <td className="px-10 py-6 text-[11px] text-slate-500 font-bold uppercase tracking-tight">{new Date(inv.date).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' })}</td>
                                                         <td className="px-10 py-6 text-right flex items-center justify-end gap-3">
                                                             <button
-                                                                onClick={() => setVideoToPlay(`http://localhost:5000/api/video/stream/${inv.id}`)}
+                                                                onClick={() => setVideoToPlay(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/video/stream/${inv.id}`)}
                                                                 className="p-3 bg-white border border-slate-100 text-blue-600 rounded-xl hover:bg-blue-50 transition-all shadow-soft group-hover/row:shadow-md"
                                                                 title="View Recording"
                                                             >
                                                                 <Video size={18} />
                                                             </button>
                                                             <button
-                                                                onClick={() => window.location.href = `http://localhost:5000/api/download_report?id=${inv.id}&plan_id=${user.plan_id}`}
+                                                                onClick={() => window.location.href = `${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/download_report?id=${inv.id}&plan_id=${user.plan_id}`}
                                                                 className="p-3 bg-white border border-slate-100 text-slate-900 rounded-xl hover:bg-white hover:text-slate-900 transition-all shadow-soft group-hover/row:shadow-md"
                                                             >
                                                                 <Download size={18} />
@@ -1981,7 +1983,7 @@ export default function Dashboard() {
                                         <h1 className="text-4xl md:text-5xl font-black mb-3 tracking-tighter text-slate-900 transition-colors group-hover:text-blue-600">{user?.name || "Member Profile"}</h1>
                                         <div className="flex flex-wrap justify-center md:justify-start gap-4">
                                             <div className="flex items-center gap-2 text-slate-500 font-bold text-sm bg-blue-50/30 px-5 py-2.5 rounded-2xl border border-blue-50/50">
-                                                <Mail size={16} className="text-blue-500" /> {user?.email}
+                                                <MailIcon size={16} className="text-blue-500" /> {user?.email}
                                             </div>
                                             <div className="flex items-center gap-2 text-slate-500 font-bold text-sm bg-blue-50/30 px-5 py-2.5 rounded-2xl border border-blue-50/50">
                                                 <Smartphone size={16} className="text-blue-500" /> {user?.phone || 'No contact set'}

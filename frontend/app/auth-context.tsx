@@ -92,7 +92,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         localStorage.removeItem('resume_uploaded');
 
         // 2. Fire backend logout in background (don't await — don't block redirect)
-        fetch('http://localhost:5000/api/auth/logout', { method: 'POST' }).catch(() => {});
+        const baseUrl = typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000');
+        fetch(`${baseUrl}/api/auth/logout`, { method: 'POST' }).catch(() => {});
 
         // 3. Redirect to home
         window.location.href = '/';

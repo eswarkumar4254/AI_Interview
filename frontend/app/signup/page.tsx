@@ -102,6 +102,7 @@ export default function Signup() {
     const [inputValue, setInputValue] = useState('');
     const [chatStep, setChatStep] = useState(0);
     const [isTyping, setIsTyping] = useState(false);
+    const [isProcessing, setIsProcessing] = useState(false); // To prevent double-submits
 
     // Added 'phone', 'year' and 'college_name' to state
     const [userData, setUserData] = useState({ name: '', email: '', phone: '', year: '', branch: '', domain: '', college_name: '', role: 'Student', password: '', photo: '' });
@@ -353,8 +354,12 @@ export default function Signup() {
         e?.preventDefault();
         if (!inputValue.trim()) return;
 
+        if (isProcessing) return;
+        setIsProcessing(true);
+
         // Add User Message
-        const displayedText = chatStep === 6 ? '•'.repeat(inputValue.length) : inputValue;
+        // Step 8 is Password
+        const displayedText = chatStep === 8 ? '•'.repeat(inputValue.length) : inputValue;
         const userMsg: Message = {
             id: Date.now() + Math.random(),
             sender: 'user',
@@ -369,6 +374,9 @@ export default function Signup() {
     };
 
     const handleOptionSelect = (val: string) => {
+        if (isProcessing) return;
+        setIsProcessing(true);
+
         const userMsg: Message = {
             id: Date.now() + Math.random(),
             sender: 'user',
@@ -394,6 +402,7 @@ export default function Signup() {
             case 1: // Name Input
                 if (value.length < 2) {
                     setIsTyping(false);
+                    setIsProcessing(false);
                     setMessages(prev => [...prev, { id: Date.now() + Math.random(), sender: 'bot', text: "Could you please enter your real full name?", time: getCurrentTime() }]);
                     return; // Loop: chatStep remains 1
                 }
@@ -406,6 +415,7 @@ export default function Signup() {
                 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
                 if (!emailRegex.test(value)) {
                     setIsTyping(false);
+                    setIsProcessing(false);
                     setMessages(prev => [...prev, { id: Date.now() + Math.random(), sender: 'bot', text: "Hmm, that doesn't look like a valid email. Please try again (e.g. name@example.com).", time: getCurrentTime() }]);
                     return; // Loop: chatStep remains 2
                 }
@@ -421,6 +431,7 @@ export default function Signup() {
                 // 1. Length Check
                 if (phoneClean.length !== 10) {
                     setIsTyping(false);
+                    setIsProcessing(false);
                     setMessages(prev => [...prev, { id: Date.now() + Math.random(), sender: 'bot', text: "Please enter a valid 10-digit mobile number.", time: getCurrentTime() }]);
                     return;
                 }
@@ -428,6 +439,7 @@ export default function Signup() {
                 // 2. Mobile Prefix Check (India: 6,7,8,9)
                 if (!/^[6-9]/.test(phoneClean)) {
                     setIsTyping(false);
+                    setIsProcessing(false);
                     setMessages(prev => [...prev, { id: Date.now() + Math.random(), sender: 'bot', text: "Hmm, that doesn't look like a valid mobile number. It should start with 6, 7, 8, or 9.", time: getCurrentTime() }]);
                     return;
                 }
@@ -435,6 +447,7 @@ export default function Signup() {
                 // 3. Repeated Digits Check (e.g. 9999999999)
                 if (/^(\d)\1{9}$/.test(phoneClean)) {
                     setIsTyping(false);
+                    setIsProcessing(false);
                     setMessages(prev => [...prev, { id: Date.now() + Math.random(), sender: 'bot', text: "That looks like a test number. Please enter your real mobile number for verification.", time: getCurrentTime() }]);
                     return;
                 }
@@ -484,6 +497,7 @@ export default function Signup() {
             case 7: // University Input
                 if (value.length < 3) {
                     setIsTyping(false);
+                    setIsProcessing(false);
                     setMessages(prev => [...prev, { id: Date.now() + Math.random(), sender: 'bot', text: "Please enter your university name.", time: getCurrentTime() }]);
                     return;
                 }
@@ -495,6 +509,7 @@ export default function Signup() {
             case 8: // Password Input
                 if (value.length < 6) {
                     setIsTyping(false);
+                    setIsProcessing(false);
                     setMessages(prev => [...prev, { id: Date.now() + Math.random(), sender: 'bot', text: "Please use a stronger password (at least 6 characters). Try again.", time: getCurrentTime() }]);
                     return;
                 }
@@ -512,6 +527,7 @@ export default function Signup() {
             setTimeout(() => {
                 setMessages(prev => [...prev, { id: Date.now() + Math.random(), sender: 'bot', text: responseText, time: getCurrentTime() }]);
                 setIsTyping(false);
+                setIsProcessing(false);
                 setChatStep(nextStep);
             }, delay);
         } else {
@@ -519,6 +535,7 @@ export default function Signup() {
             setTimeout(() => {
                 setMessages(prev => [...prev, { id: Date.now() + Math.random(), sender: 'bot', text: responseText, time: getCurrentTime() }]);
                 setIsTyping(false);
+                setIsProcessing(false);
             }, delay);
         }
     };
@@ -580,7 +597,7 @@ export default function Signup() {
 
         setTimeout(async () => {
             try {
-                const res = await fetch('http://localhost:5000/api/auth/signup', {
+                const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/auth/signup`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(submissionData)
@@ -646,7 +663,7 @@ export default function Signup() {
     const getInputType = () => {
         if (chatStep === 2) return "email";
         if (chatStep === 3) return "tel";
-        if (chatStep === 6) return showPassword ? "text" : "password";
+        if (chatStep === 8) return showPassword ? "text" : "password";
         return "text";
     };
 
@@ -654,9 +671,11 @@ export default function Signup() {
         if (chatStep === 1) return "Type your full name...";
         if (chatStep === 2) return "name@university.edu";
         if (chatStep === 3) return "e.g. 9876543210";
-        if (chatStep === 4) return "e.g. 3rd Year";
-        if (chatStep === 5) return "e.g. Vignan University";
-        if (chatStep === 6) return "Create a password...";
+        if (chatStep === 4) return "Select or type educational domain...";
+        if (chatStep === 5) return "e.g. CSE, ECE, AI/ML...";
+        if (chatStep === 6) return "e.g. 3rd Year, 4th Year...";
+        if (chatStep === 7) return "e.g. Vignan University";
+        if (chatStep === 8) return "Create a secure password...";
         return "Type your answer...";
     };
 
@@ -850,7 +869,7 @@ export default function Signup() {
                         Progress
                     </div>
                     <div className="w-full h-1 bg-slate-800 rounded-full overflow-hidden">
-                        <div className="h-full bg-blue-500 transition-all duration-700 ease-out" style={{ width: `${Math.min((chatStep / 7) * 100, 100)}%` }}></div>
+                        <div className="h-full bg-blue-500 transition-all duration-700 ease-out" style={{ width: `${Math.min((chatStep / 8) * 100, 100)}%` }}></div>
                     </div>
                 </div>
             </div>
@@ -870,7 +889,7 @@ export default function Signup() {
                             {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
                         </button>
                         <div className="text-xs font-medium text-blue-600 bg-blue-500/10 px-3 py-1 rounded-full">
-                            Step {Math.min(chatStep, 6)} of 6
+                            Step {Math.min(chatStep, 8)} of 8
                         </div>
                     </div>
                 </div>
@@ -904,8 +923,8 @@ export default function Signup() {
 
                         {isTyping && <TypingIndicator />}
 
-                        {/* Step 9: Success */}
-                        {!isTyping && chatStep === 9 && (
+                        {/* Success State */}
+                        {!isTyping && chatStep === 11 && (
                             <div className="flex justify-center mt-8 animate-pulse">
                                 <div className="bg-green-50 text-green-700 px-6 py-3 rounded-full flex items-center gap-2 text-sm font-medium border border-green-100">
                                     <ShieldCheck size={18} />
@@ -918,7 +937,7 @@ export default function Signup() {
                         <div ref={messagesEndRef} className="h-4" />
 
                         {/* CAMERA UI OVERLAY */}
-                        {chatStep === 7 && (
+                        {chatStep === 9 && (
                             <div className="my-6 bg-[var(--card-bg)] border border-dashed border-blue-300 p-6 rounded-3xl animate-fadeIn flex flex-col items-center gap-4">
                                 {!cameraActive && !capturedImage && (
                                     <button onClick={startCamera} className="px-6 py-3 bg-blue-600 text-white rounded-xl shadow-lg hover:bg-blue-700 flex items-center gap-2">
@@ -961,7 +980,7 @@ export default function Signup() {
                 {/* Input Area */}
                 <div className="absolute bottom-0 left-0 right-0 bg-[var(--nav-bg)]/95 backdrop-blur-sm p-4 md:p-6 border-t border-[var(--border)] z-20">
                     <div className="max-w-3xl mx-auto">
-                        {chatStep === 7 ? (
+                        {chatStep === 11 ? (
                             <button
                                 onClick={() => router.push('/login')}
                                 className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-4 rounded-xl shadow-lg shadow-blue-200 transition-all flex items-center justify-center gap-2"
@@ -973,7 +992,7 @@ export default function Signup() {
                                 onSubmit={handleSendMessage}
                                 className={`relative transition-all duration-300 ${isTyping ? 'opacity-50' : 'opacity-100'}`}
                             >
-                                {chatStep === 4 ? (
+                                {chatStep === 6 ? (
                                     <div className="grid grid-cols-3 gap-3">
                                         {['2nd Year', '3rd Year', '4th Year'].map((y) => (
                                             <button
@@ -995,12 +1014,12 @@ export default function Signup() {
                                                 value={inputValue}
                                                 onChange={(e) => setInputValue(e.target.value)}
                                                 placeholder={getPlaceholder()}
-                                                disabled={isTyping || chatStep > 6}
-                                                autoComplete={chatStep === 6 ? "new-password" : "off"}
-                                                className={`w-full bg-[var(--card-bg)] border border-[var(--border)] text-[var(--foreground)] placeholder-[var(--text-muted)] text-lg px-6 py-4 rounded-2xl focus:ring-2 focus:ring-blue-500 focus:bg-[var(--background)] transition-all shadow-inner relative z-10 ${chatStep === 6 ? 'pr-14' : ''}`}
+                                                disabled={isTyping || chatStep > 8}
+                                                autoComplete={chatStep === 8 ? "new-password" : "off"}
+                                                className={`w-full bg-[var(--card-bg)] border border-[var(--border)] text-[var(--foreground)] placeholder-[var(--text-muted)] text-lg px-6 py-4 rounded-2xl focus:ring-2 focus:ring-blue-500 focus:bg-[var(--background)] transition-all shadow-inner relative z-10 ${chatStep === 8 ? 'pr-14' : ''}`}
                                                 autoFocus
                                             />
-                                            {chatStep === 6 && (
+                                            {chatStep === 8 && (
                                                 <button
                                                     type="button"
                                                     onClick={() => setShowPassword(!showPassword)}
@@ -1012,7 +1031,7 @@ export default function Signup() {
                                         </div>
                                         <button
                                             type="submit"
-                                            disabled={!inputValue.trim() || isTyping || chatStep > 6}
+                                            disabled={!inputValue.trim() || isTyping || chatStep > 8}
                                             className={`
                         p-3 rounded-xl transition-all duration-200
                         ${!inputValue.trim() ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700 shadow-md transform hover:scale-105'}

@@ -8,11 +8,9 @@ import numpy as np
 import base64
 from groq import Groq
 
-try:
-    import face_recognition
-    has_face_rec = True
-except ImportError:
-    has_face_rec = False
+# Removed face_recognition / deepface to maintain lightweight footprint
+has_face_rec = False
+has_deepface = False
 
 # Try importing YOLO, handle if missing
 try:
@@ -28,15 +26,6 @@ try:
     has_mediapipe = True
 except (ImportError, AttributeError, ModuleNotFoundError):
     has_mediapipe = False
-
-try:
-    from deepface import DeepFace
-    import tensorflow as tf
-    # Silence TensorFlow logs
-    os.environ['TF_CPP_MIN_LOG_LEVEL'] = '3'
-    has_deepface = True
-except Exception:
-    has_deepface = False
 
 class ProctoringService:
     def __init__(self):
@@ -331,127 +320,56 @@ class ProctoringService:
             # Consistent return of (bool, str, bool)
             return False, f"Quality Analysis Failure: {str(e)}", False
 
+    def _extract_face_hist(self, frame):
+        """Helper to extract normalized face histogram using Haarcascades."""
+        try:
+            if frame is None: return None
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+            
+            # Use initialized cascades
+            faces = self.face_cascade.detectMultiScale(gray, 1.3, 5)
+            if len(faces) == 0:
+                faces = self.face_cascade_alt2.detectMultiScale(gray, 1.3, 5)
+                
+            if len(faces) == 0:
+                return None
+                
+            faces = sorted(faces, key=lambda f: f[2]*f[3], reverse=True)
+            (x, y, w, h) = faces[0]
+            roi = gray[y:y+h, x:x+w]
+            
+            hist = cv2.calcHist([roi], [0], None, [256], [0, 256])
+            cv2.normalize(hist, hist, 0, 1, cv2.NORM_MINMAX)
+            return hist
+        except:
+            return None
+
     def compare_profiles(self, profile_frame, live_frame):
         """
-        Multi-stage 1:1 Face Verification.
-        Stage 1: face-recognition (HOG/CNN)
-        Stage 2: DeepFace (VGG-Face/Facenet)
-        Stage 3: Groq Vision (Llama 3.2 Vision)
+        Lightweight Identity Verification (OpenCV + Histograms).
+        Replaces heavy face_recognition/DeepFace.
         """
-        # 1. Analyze Quality First
-        q_results = self.analyze_face_quality(live_frame)
-        q_ok, q_msg = q_results[0], q_results[1]
-        is_low_light = q_results[2] if len(q_results) > 2 else False
-        
-        print(f"DEBUG: Face Quality: {q_ok}, Msg: {q_msg}")
-        if not q_ok:
-            # Quality failed - we used to skip, but now we'll allow an attempt anyway
-            # but we keep track of the low light status
-            print(f"Warning: Quality Check Failed ({q_msg}). Proceeding with verification anyway.")
-
-        # STAGE 0: Preprocessing (Lighting Normalization)
         try:
-            live_gray = cv2.cvtColor(live_frame, cv2.COLOR_BGR2GRAY)
-            clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
-            live_norm = clahe.apply(live_gray)
-            # Reconstruct color with normalized L channel if possible, 
-            # or just use normalized gray if needed. For now, we'll keep it simple:
-            # DeepFace/FaceRec handle color fine, but let's ensure brightness is decent.
-        except: pass
+            # Analyze Quality
+            q_results = self.analyze_face_quality(live_frame)
+            is_low_light = q_results[2] if len(q_results) > 2 else False
 
-        # STAGE 1: Eye Verification (Relaxed for Authentication)
-        # We check eyes to ensure engagement, but we don't block authentication if face matches.
-        eyes_ok, eye_msg = self.verify_eyes(live_frame)
-        if not eyes_ok:
-             print(f"⚠️ Warning: Identity Eye Verification: {eye_msg}. Proceeding to biometric check.")
-
-        # STAGE 2: face-recognition
-        if has_face_rec:
-            try:
-                # Use a slightly more permissive distance (0.6 is default, 0.55 is safe strict)
-                match, dist, feedback = self._compare_face_rec(profile_frame, live_frame)
-                print(f"DEBUG: face-rec returned: match={match}, dist={dist}, feedback='{feedback}'")
+            p_hist = self._extract_face_hist(profile_frame)
+            l_hist = self._extract_face_hist(live_frame)
+            
+            if p_hist is None:
+                return False, 0.0, "Identity Error: Profile photo face not detected.", is_low_light
+            if l_hist is None:
+                return False, 0.0, "Face not detected", is_low_light
                 
-                # Check for profile photo face error immediately
-                if not match and "Identity Error:" in feedback:
-                    return False, 1.0, feedback, False
-                
-                # Relaxed tolerance for face-recognition to handle lighting/pose variance (increased from 0.65 to 0.75)
-                if match or dist < 0.75: 
-                    return True, dist, "Identity Verified (Primary)", False
-                elif "STAGE_FAILED_" not in feedback:
-                    print(f"DEBUG: face-recognition mismatch at dist: {dist:.4f}")
-            except Exception as e:
-                import traceback
-                print(f"face-recognition backend failed: {e}\n{traceback.format_exc()}")
-
-        # STAGE 2: DeepFace (Optimized Biometric Match)
-        if has_deepface:
-                # PERFORMANCE: Prioritize Facenet512 for accuracy
-                # Use 'opencv' backend for speed on standard CPU
-                try:
-                    print(f"DEBUG: Biometric Scan (Facenet512 - opencv)...")
-                    result = DeepFace.verify(profile_frame, live_frame, 
-                                           model_name="Facenet512", # Gold standard for 1:1 match
-                                           detector_backend='opencv', 
-                                           enforce_detection=False,
-                                           distance_metric='cosine')
-                    dist = result.get('distance', 1.0)
-                    threshold = result.get('threshold', 0.3) # Usually 0.3 or 0.4
-                    
-                    # VERY PERMISSIVE: 0.58 cosine distance for Facenet512 matches (increased from 0.45)
-                    if dist < 0.58:
-                        print(f"✅ DeepFace Biometric Match: (dist: {dist:.4f})")
-                        return True, dist, "Identity Verified (DeepFace)", False
-                    else:
-                        print(f"DEBUG: DeepFace Mismatch: (dist: {dist:.4f} > th: 0.45 limit)")
-                except Exception as e:
-                    print(f"DeepFace Stage Error: {e}")
-
-
-        # STAGE 2.5: Vision AI Fallback (Llama 3.2 Vision)
-        # Use LLM-based side-by-side comparison for edge cases (poor lighting, accessories)
-        if self.client:
-            try:
-                 print("DEBUG: STAGE 2.5: Attempting Vision AI Verification...")
-                 v_match, v_dist, v_msg = self._compare_groq_vision(profile_frame, live_frame)
-                 if v_match:
-                     return True, v_dist, f"Identity Verified (Vision AI: {v_msg})", False
-                 else:
-                     print(f"DEBUG: Vision AI Mismatch: {v_msg}")
-            except Exception as e:
-                 print(f"Vision AI Stage Failed: {e}")
-
-        # STAGE 3: Face Marking (Landmark Geometry Consistency - Requirement)
-        # This is the "Face Marking" part requested by the user.
-        # It compares the ratio of distances between facial landmarks to ensure structural identity.
-        try:
-            print("DEBUG: Checking Face Marking (Geometrical Consistency)...")
-            landmarks_match, marking_score = self._compare_landmarks(profile_frame, live_frame)
-            if landmarks_match:
-                return True, (1.0 - marking_score), "Identity Verified (Face Marking Match)", False
-            else:
-                print(f"DEBUG: Face Marking failed with score: {marking_score:.4f}")
+            similarity = cv2.compareHist(p_hist, l_hist, cv2.HISTCMP_CORREL)
+            
+            # Threshold: 0.70 Consistency score
+            if similarity > 0.70:
+                return True, similarity, "Identity Verified (Lightweight)", is_low_light
+            return False, similarity, "Face mismatch", is_low_light
         except Exception as e:
-            print(f"Face Marking Logic Failed: {e}")
-
-        # STAGE 4: CV2 Histogram Analysis (Final Last Resort)
-        # If biometrics are borderline or failing due to extreme conditions, check general color consistency
-        try:
-            h_match, h_score = self._compare_cv2_basic(profile_frame, live_frame)
-            if h_match and h_score > 0.15: # Highly inclusive fallback (lowered from 0.40)
-                return True, (1.0 - h_score), "Identity Verified (Visual Consistency)", False
-        except Exception as e:
-            print(f"Histogram Fallback Failed: {e}")
-
-        # Final check: If high-quality face but still mismatch
-        q_res = self.analyze_face_quality(live_frame)
-        quality_ok, quality_msg = q_res[0], q_res[1]
-        
-        if not quality_ok:
-            return False, 1.0, f"Verification Failed: {quality_msg}. Please improve lighting.", False
-
-        return False, 1.0, "Identity Not Matched: The person in front of the camera does not match the registered profile photo.", False
+            return False, 0.0, f"Verification System Error: {str(e)}", False
 
     def _get_landmarks_ratios(self, frame):
         """Helper to get facial geometry ratios using MediaPipe"""
@@ -672,8 +590,8 @@ class ProctoringService:
                             self.consecutive_multi_face = 0 # RESET for next window
                             
                             if self.multi_face_strike_count >= 3:
-                                self.record_event("TERMINATION_MULTIPLE_FACES", "Security Violation: Multiple people detected in frame after multiple warnings. Interview terminated.", "CRITICAL", frame)
-                                result["current_warning"] = "TERMINATION: Multiple people detected (3 strikes achieved)!"
+                                self.record_event("MULTIPLE_FACES_WARNING", "Security Warning: Multiple people repeatedly detected in frame. Please maintain integrity.", "HIGH", frame)
+                                result["current_warning"] = "WARNING: Multiple people detected repeatedly!"
                             else:
                                 self.record_event("MULTIPLE_FACES", f"Security Warning ({self.multi_face_strike_count}/3): Multiple people detected in frame.", "HIGH", frame)
                                 result["current_warning"] = f"🔴 WARNING {self.multi_face_strike_count}/3: Only one person allowed in frame!"
@@ -812,9 +730,7 @@ class ProctoringService:
                     if len(faces) > 1:
                         self.consecutive_multi_face += 1
                         if self.consecutive_multi_face >= 3: # Reduced from 10 for immediate response
-                            self.record_event("TERMINATION_MULTIPLE_FACES", "Security Violation: Multiple people detected in frame (Cascade). Interview terminated.", "CRITICAL", frame)
-                            self.termination_reason = "Security Violation: Multiple people detected (Cascade)"
-                            self.should_terminate = True
+                            self.record_event("MULTIPLE_FACES_WARNING", "Security Warning: Multiple people detected in frame (Cascade).", "HIGH", frame)
                     else:
                         if self.consecutive_multi_face > 0:
                             self.consecutive_multi_face -= 1
@@ -871,9 +787,7 @@ class ProctoringService:
                     self.consecutive_yolo_people += 1
                     
                     if self.consecutive_yolo_people >= 3: # Reduced from 10 for truly immediate response
-                        self.record_event("TERMINAL_MULTIPLE_PEOPLE", f"Security Violation: Detected {person_count} people in frame (YOLO). Interview terminated.", "CRITICAL", frame, boxes=detected_boxes)
-                        self.termination_reason = f"Security Violation: Multiple people detected ({person_count})"
-                        self.should_terminate = True
+                        self.record_event("MULTIPLE_PEOPLE_WARNING", f"Security Warning: Detected {person_count} people in frame (YOLO).", "HIGH", frame, boxes=detected_boxes)
                 else:
                     if hasattr(self, 'consecutive_yolo_people') and self.consecutive_yolo_people > 0:
                         self.consecutive_yolo_people -= 1

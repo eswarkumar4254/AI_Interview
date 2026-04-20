@@ -105,7 +105,7 @@ export default function ResumeBuilderPage() {
     const fetchUserResumes = async () => {
         if (!user?.id) return;
         try {
-            const baseUrl = typeof window !== 'undefined' ? `http://${window.location.hostname}:5000` : 'http://localhost:5000';
+            const baseUrl = typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000');
             const res = await fetch(`${baseUrl}/api/resume?user_id=${user.id}`);
             const data = await res.json();
             if (Array.isArray(data)) {
@@ -118,7 +118,7 @@ export default function ResumeBuilderPage() {
         if (!user?.id) return;
         setIsSavingResume(true);
         try {
-            const baseUrl = typeof window !== 'undefined' ? `http://${window.location.hostname}:5000` : 'http://localhost:5000';
+            const baseUrl = typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000');
             const isUpdate = !!(resumeForm as any).id;
             const url = isUpdate ? `${baseUrl}/api/resume?id=${(resumeForm as any).id}&user_id=${user.id}` : `${baseUrl}/api/resume`;
             
@@ -150,7 +150,7 @@ export default function ResumeBuilderPage() {
         e.stopPropagation();
         if (!confirm("Are you sure you want to delete this resume architecture plan?")) return;
         try {
-            const baseUrl = typeof window !== 'undefined' ? `http://${window.location.hostname}:5000` : 'http://localhost:5000';
+            const baseUrl = typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000');
             await fetch(`${baseUrl}/api/resume?id=${id}&user_id=${user?.id}`, { method: 'DELETE' });
             fetchUserResumes();
             speak("Design element removed from archives.");
@@ -160,7 +160,7 @@ export default function ResumeBuilderPage() {
     const handleDownloadPdf = async () => {
         if (!user?.id) return;
         try {
-            const baseUrl = typeof window !== 'undefined' ? `http://${window.location.hostname}:5000` : 'http://localhost:5000';
+            const baseUrl = typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000');
             const res = await fetch(`${baseUrl}/api/resume/builder`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },

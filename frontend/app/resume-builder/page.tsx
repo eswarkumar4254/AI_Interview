@@ -70,7 +70,7 @@ export default function ResumeBuilder() {
     const handleGenerate = async () => {
         setIsGenerating(true);
         try {
-            const res = await fetch('http://localhost:5000/api/resume/builder', {
+            const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/resume/builder`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ user_id: user?.id, resume_data: formData })
@@ -93,7 +93,7 @@ export default function ResumeBuilder() {
     const handlePolish = async () => {
         setIsPolishing(true);
         try {
-            const res = await fetch('http://localhost:5000/api/resume/polish', {
+            const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/resume/polish`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ user_id: user?.id, resume_data: formData })

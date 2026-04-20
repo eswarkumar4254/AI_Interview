@@ -109,7 +109,7 @@ export default function Pricing() {
 
         try {
             // 1. Create Order on Backend
-            const orderRes = await fetch('http://localhost:5000/api/payment/create-order', {
+            const orderRes = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/payment/create-order`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -136,7 +136,7 @@ export default function Pricing() {
                 // Trigger simulated verification
                 setTimeout(async () => {
                    try {
-                       const verifyRes = await fetch('http://localhost:5000/api/payment/verify', {
+                       const verifyRes = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/payment/verify`, {
                            method: 'POST',
                            headers: { 'Content-Type': 'application/json' },
                            body: JSON.stringify({
@@ -197,7 +197,7 @@ export default function Pricing() {
                     
                     // 3. Verify Payment on Backend
                     try {
-                        const verifyRes = await fetch('http://localhost:5000/api/payment/verify', {
+                        const verifyRes = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/payment/verify`, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({

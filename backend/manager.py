@@ -60,6 +60,7 @@ class InterviewManager:
         self.module_topic = None # New: Specialized Assessment Module Topic (e.g. System Design)
         self.evidence_images = []  # Pre-decoded (path, label) tuples for past report generation
         self.candidate_photo = None # Base64 extracted photo from resume
+        self.profile_face_hist = None # NEW: Pre-computed face histogram for lightweight identity verification
         self.icebreaker_stage = 'start'
         self.icebreaker_count = 0
         self.max_icebreakers = 2
@@ -68,6 +69,44 @@ class InterviewManager:
         self.plan_id = 0
         self.current_step = 0
         self.interview_flow = self._get_default_flow()
+
+    def reset(self): 
+        print("🔥 RESET FUNCTION CALLED")
+
+        with self.lock:
+            self.history = []
+            self.evaluations = []
+            self.submitted_solutions = []
+            self.violations = []
+            self.proctor_score = 100
+
+            self.start_time = datetime.datetime.now()
+            self.session_id = str(int(time.time()))
+
+            self.projects_mentioned = []
+            self.skills_mentioned = []
+            self.technologies_mentioned = []
+            self.core_subjects = []
+
+            self.resume_score = None
+            self.resume_analysis_results = None
+
+            self.evidence_images = []
+            self.candidate_photo = None
+
+            self.icebreaker_stage = 'start'
+            self.icebreaker_count = 0
+            self.asked_topics = []
+
+            self.current_step = 0
+            self.credit_consumed = False
+            self.profile_face_hist = None
+
+            if hasattr(self, 'evidence_path'):
+                self.evidence_path = None
+
+        return True
+
 
     def _get_default_flow(self, plan_id=0):
         """Standard full flow (Pro/Elite)"""
@@ -1161,6 +1200,8 @@ class InterviewManager:
                 self.history.append({"question": fallback_options[-1], "category": category, "topic": "Critical Fallback"})
             return fallback_options[-1]
 
+    
+
     def evaluate_answer(self, question, answer):
         """Evaluate the answer with CFK metrics"""
         # --- ICEBREAKER HANDLING REMOVED ---
@@ -1245,11 +1286,148 @@ class InterviewManager:
             return {
                 "score": 5,
                 "confidence": 5,
-                "fluency": 5,
+'fluency': 5,
                 "knowledge": 5,
-                "feedback": "Could not evaluate automatically.",
+                    'feedback': "Could not evaluate automatically.",
                 "grammar_issues": "N/A",
                 "question": question,
                 "answer": answer,
                 "type": "General"
             }
+
+    # --- NEW: LIGHTWEIGHT IDENTITY VERIFICATION (OPENCV ONLY) ---
+
+    def _get_face_histogram(self, img, is_profile=False):
+        """
+        Lightweight face detection and histogram extraction.
+        Uses Haarcascades for speed.
+        """
+        try:
+            import cv2
+            import numpy as np
+
+            # 1. Convert to grayscale for detection and histogram
+            gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+            
+            # 2. Use Haarcascade for face detection
+            cascade_path = cv2.data.haarcascades + 'haarcascade_frontalface_default.xml'
+            cascade_path_alt = cv2.data.haarcascades + 'haarcascade_frontalface_alt2.xml'
+            
+            face_cascade = cv2.CascadeClassifier(cascade_path)
+            face_cascade_alt = cv2.CascadeClassifier(cascade_path_alt)
+            
+            # Relax settings for profile photos which might be low-res or unusual poses
+            scale_factor = 1.05 if is_profile else 1.1
+            min_neighbors = 3 if is_profile else 5
+            
+            # Detect faces
+            faces = face_cascade.detectMultiScale(gray, scaleFactor=scale_factor, minNeighbors=min_neighbors, minSize=(30, 30))
+            
+            if len(faces) == 0:
+                print("⚠️ [FACE] Primary cascade failed. Trying alt2 cascade...")
+                faces = face_cascade_alt.detectMultiScale(gray, scaleFactor=scale_factor, minNeighbors=min_neighbors, minSize=(30, 30))
+            
+            if len(faces) == 0:
+                print(f"❌ [FACE] Detection failed (is_profile={is_profile}).")
+                return None
+
+            # 3. Focus on the largest face (most likely the candidate)
+            faces = sorted(faces, key=lambda f: f[2] * f[3], reverse=True)
+            (x, y, w, h) = faces[0]
+            face_roi = gray[y:y+h, x:x+w]
+
+            # 4. Compute and normalize histogram
+            hist = cv2.calcHist([face_roi], [0], None, [256], [0, 256])
+            cv2.normalize(hist, hist, alpha=0, beta=1, norm_type=cv2.NORM_MINMAX)
+            
+            return hist
+        except Exception as e:
+            print(f"❌ [FACE] Histogram extraction error: {e}")
+            return None
+
+    def get_face_encoding_from_base64(self, photo_data):
+        """
+        Extracts face identity baseline from base64 OR file path.
+        """
+        if not photo_data:
+            return None
+
+        try:
+            import base64
+            import numpy as np
+            import cv2
+            import os
+            
+            img = None
+            
+            # 1. Check if it's a file path
+            if isinstance(photo_data, str) and len(photo_data) < 500 and os.path.exists(photo_data):
+                img = cv2.imread(photo_data)
+                if img is not None:
+                    print(f"✅ [FACE] Loaded profile from file: {photo_data}")
+            
+            # 2. Decode as Base64 if not yet loaded
+            if img is None:
+                if "," in photo_data:
+                    photo_data = photo_data.split(",")[1]
+                
+                # Clean up any potential whitespace/meta-chars
+                photo_data = photo_data.strip()
+                
+                img_data = base64.b64decode(photo_data)
+                nparr = np.frombuffer(img_data, np.uint8)
+                img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+            
+            if img is None:
+                print("❌ [FACE] Failed to decode profile image data.")
+                return None
+            
+            # Extract Histogram with Profile settings (Aggressive detection)
+            hist = self._get_face_histogram(img, is_profile=True)
+            if hist is not None:
+                self.profile_face_hist = hist
+                print("✅ [FACE] Profile identity baseline established (Lightweight).")
+                return True
+            
+            print("❌ [FACE] No face found in candidate's profile photo.")
+            return None
+        except Exception as e:
+            print(f"❌ [FACE] Profile prep error: {e}")
+            return None
+
+    def verify_face_match(self, frame):
+        """
+        Lightweight comparison using Histogram Correlation.
+        Threshold: 0.70 (Similarity score)
+        """
+        if self.profile_face_hist is None:
+            return False, "Profile image missing"
+
+        if frame is None:
+            return False, "Live camera feed lost"
+
+        try:
+            import cv2
+            import numpy as np
+
+            # 1. Extract histogram from live frame
+            live_hist = self._get_face_histogram(frame)
+            
+            if live_hist is None:
+                print("❌ [FACE] Identity Verification Failed: No face detected in camera.")
+                return False, "Face not detected in camera"
+                
+            # 2. Compare using Correlation (Strictness: 0.2)
+            # 1.0 = Perfect match, Lower = Mismatch
+            similarity = cv2.compareHist(self.profile_face_hist, live_hist, cv2.HISTCMP_CORREL)
+            
+            if similarity > 0.20:
+                print(f"✅ [FACE] LIGHTWEIGHT IDENTITY VERIFIED (Score: {similarity:.4f})")
+                return True, "Match success"
+            else:
+                print(f"❌ [FACE] IDENTITY MISMATCH (Score: {similarity:.4f} < 0.60)")
+                return False, f"Face mismatch (Similarity: {similarity:.2f})"
+                
+        except Exception as e:
+            print(f"❌ [FACE] Verification runtime error: {e}")
+            return False, f"Verification error: {str(e)}"

@@ -44,7 +44,7 @@ export default function PracticePage() {
     useEffect(() => {
         const loadProblems = async () => {
             try {
-                const res = await fetch("http://localhost:5000/api/get_problems");
+                const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/get_problems`);
                 if (res.ok) {
                     const data = await res.json();
                     if (data.problems && data.problems.length > 0) {
@@ -148,7 +148,7 @@ export default function PracticePage() {
 
     const reportViolation = (type: string) => {
         setExamViolated(true);
-        fetch("http://localhost:5000/api/report_violation", {
+        fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/report_violation`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -184,7 +184,7 @@ export default function PracticePage() {
 
             try {
                 // CALLING OUR SECURE BACKEND RUNNER
-                const res = await fetch("http://localhost:5000/api/run_code", {
+                const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/run_code`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
@@ -270,7 +270,7 @@ export default function PracticePage() {
                 violated: examViolated
             };
 
-            const res = await fetch("http://localhost:5000/api/submit_code", {
+            const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/submit_code`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(submissionData),
@@ -505,7 +505,7 @@ export default function PracticePage() {
                                 setWarning("⚠ Pasting detected! Exam invalidated.");
                                 setExamViolated(true);
 
-                                fetch("http://localhost:5000/api/report_violation", {
+                                fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/report_violation`, {
                                     method: "POST",
                                     headers: { "Content-Type": "application/json" },
                                     body: JSON.stringify({

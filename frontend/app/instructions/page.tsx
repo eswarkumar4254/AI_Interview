@@ -96,7 +96,7 @@ function InnerInstructions() {
             const refreshUser = async () => {
                 setIsRefreshing(true);
                 try {
-                    const res = await fetch(`http://localhost:5000/api/user/${user.id}`);
+                    const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/user/${user.id}`);
                     const data = await res.json();
                     if (data.status === 'success' && data.user) {
                         updateUser(data.user);

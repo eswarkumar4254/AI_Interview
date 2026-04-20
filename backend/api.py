@@ -386,10 +386,9 @@ def verify_payment():
     if (order_id and order_id.startswith('simulated_')) or data.get('razorpay_payment_id') in ['pay_simulated_success', 'pay_manual_bypass']:
         user_id = data.get('user_id')
         plan_id = data.get('plan_id')
-        
         # Determine credits based on plan_id
-        # Standardized to 1 credit per subscription as requested
-        credits_to_add = 1
+        plan_credits = {"1": 5, "2": 15, "3": 25, "4": 40}
+        credits_to_add = plan_credits.get(str(plan_id), 5)
         
         # Update User in DB
         database.finalize_order(user_id, order_id or "sim_order", "sim_pay", credits_to_add, plan_id)
@@ -427,10 +426,9 @@ def verify_payment():
         # Allow manual developer bypass signature
         if razorpay_signature != 'bypass' and razorpay_payment_id != 'pay_manual_bypass':
             rzp_client.utility.verify_payment_signature(params_dict)
-        
-        # Determine credits based on plan_id (Example mapping)
-        # Standardized to 1 credit per subscription as requested
-        credits_to_add = 1
+        # Determine credits based on plan_id
+        plan_credits = {"1": 5, "2": 15, "3": 25, "4": 40}
+        credits_to_add = plan_credits.get(str(plan_id), 5)
         
         # Update User in DB
         database.finalize_order(user_id, razorpay_order_id, razorpay_payment_id, credits_to_add, plan_id)
@@ -522,7 +520,7 @@ def verify_face():
     stored_photo = database.get_user_photo(user_id)
     if not stored_photo:
          print(f"🚨 CRITICAL: No profile photo found for {user_id}. Blocking verification.")
-         return jsonify({"status": "error", "message": "Identity Error: No registered profile photo found. Please re-sign up or contact admin."}), 403
+         return jsonify({"status": "error", "message": "Identity Error: No registered profile photo found. Please create another account with your face."}), 403
     # REAL COMPARISON LOGIC WOULD GO HERE using deepface/face_recognition
     # For this environment, we enforce that both images effectively exist.
     # We can add a simple string comparison if it's the SAME exact base64 (unlikely)
@@ -550,9 +548,14 @@ def verify_face():
              print("Error: verify_face: Failed to decode stored profile photo.")
              return jsonify({"status": "error", "message": "Corrupt profile photo. Please re-upload your photo in dashboard."}), 400
 
-        # 1. Identity Match (Landmark Comparison + Face Rec)
-        # Unpack verify status, distance, and detailed feedback
-        matched, distance, feedback, is_low_light = proctor_service.compare_profiles(p_frame, frame)
+        # 1. Identity Match (Strict Profile-to-Live Verification)
+        # Ensure profile encoding is loaded in manager
+        if manager.profile_face_hist is None:
+            print("🔄 [AUTH] Computing profile face identity baseline...")
+            manager.get_face_encoding_from_base64(stored_photo)
+            
+        # Perform Match
+        matched, feedback = manager.verify_face_match(frame)
         
         if matched:
              # Set the PROFILE PHOTO as the baseline for continuous verification
@@ -565,16 +568,15 @@ def verify_face():
              print(f"❌ Mismatch: Identity Verification Failed for user {user_id}: {feedback}")
              return jsonify({
                  "status": "error", 
-                 "message": "Identity Not Matched: The person in camera does not match the person in resume/profile."
+                 "message": f"Identity Not Matched: {feedback}. Please ensure you are visible and match the resume photo."
              }), 403
 
         # High confidence success if Face matched
-        print(f"✨ Success: Identity Verified for user {user_id} (Distance: {distance:.4f})")
+        print(f"✨ Success: Identity Verified for user {user_id}")
         return jsonify({
             "status": "success", 
             "message": "Identity Verified", 
             "confidence": 0.99,
-            "match_distance": round(float(distance), 4),
             "should_terminate": proctor_service.should_terminate,
             "termination_reason": proctor_service.termination_reason
         })
@@ -706,9 +708,10 @@ def init_session():
     
     if not user_id: return jsonify({"status": "error", "message": "Missing user_id"}), 400
     
+    manager.is_practice = is_practice
     # --- CREDIT GATING ---
     if not is_practice:
-        if not database.decrement_user_credits(user_id):
+        if not database.has_interview_credits(int(user_id)):
              return jsonify({"status": "error", "message": "No interview credits remaining. Please upgrade your plan."}), 402
     
     # Get user plan from DB
@@ -782,8 +785,8 @@ def update_profile():
         
         year = data.get('year')
         
-        if not all([user_id, name, email, phone]):
-            return jsonify({"status": "error", "message": "Required fields: name, email, phone"}), 400
+        if not user_id or not name or not email:
+            return jsonify({"status": "error", "message": "Required fields: name, email"}), 400
             
         resume_path = None
         if resume_base64:
@@ -804,8 +807,9 @@ def update_profile():
 
         register_no = data.get('register_no')
         branch = data.get('branch')
+        domain = data.get('domain')
 
-        success, error = database.update_user_profile(user_id, name, email, phone, college_name, year, photo, resume_path, register_no, branch)
+        success, error = database.update_user_profile(user_id, name, email, phone, college_name, year, photo, resume_path, register_no, branch, domain)
         if success:
             updated_user = database.get_user_by_id(user_id)
             if not updated_user:
@@ -836,20 +840,13 @@ def delete_own_account():
 
 @app.route('/api/user/dashboard/<int:user_id>', methods=['GET'])
 def get_dashboard(user_id):
-    print(f"📊 Dashboard Request for User ID: {user_id}")
+    print(f"[DASHBOARD] Request for User ID: {user_id}")
     interviews = database.get_user_interviews(user_id)
     # Always return fresh user data so the frontend reflects the latest plan_id / credits
     user_data = database.get_user_by_id(user_id)
     return jsonify({"status": "success", "interviews": interviews, "user": user_data})
 
-    # STRICT: Check for Interview Credits
-    if not database.decrement_user_credits(user_id):
-        return jsonify({"status": "error", "message": "No interview credits remaining. Please buy a plan."}), 402
 
-    interview_id = database.start_interview_session(user_id)
-    if interview_id:
-        return jsonify({"status": "success", "interview_id": interview_id})
-    return jsonify({"status": "error", "message": "Failed to start interview session"}), 500
 
 @app.route('/api/interview/save', methods=['POST'])
 def save_interview_result():
@@ -862,6 +859,9 @@ def save_interview_result():
     
     if user_id:
         database.save_interview(user_id, score, details, video_path, interview_id)
+        if not getattr(manager, 'is_practice', False):
+            if database.consume_interview_credit(int(user_id)):
+                print(f" 💳 [BILLING] 1 Credit consumed for User {user_id} upon completion.")
         return jsonify({"status": "success"})
     return jsonify({"status": "ignored", "message": "No user logged in"})
 
@@ -1139,18 +1139,11 @@ def get_interview_question():
                 manager.update_flow_for_plan(plan_id, practice_section=section if is_practice else None)
                 print(f" 🔄 [LATE SYNC] Interview started. Plan: {plan_id}, Mode: {mode}, Section: {section}")
 
-                # 2. Billing Guard (Deduct credit ONLY ONCE per session, ONLY for full interviews)
-                if not is_practice and not manager.credit_consumed:
+                # 2. Billing Guard (Check but do not deduct here - deduction happens at the end)
+                if not is_practice:
                     # GATING: Ensure user actually has credits
                     if not (user_data.get('interviews_remaining', 0) > 0):
                         return jsonify({"status": "error", "message": "Interview cannot start. 0 Credits remaining."}), 403
-                    
-                    # Deduct from Database
-                    if database.consume_interview_credit(int(user_id)):
-                        manager.credit_consumed = True
-                        print(f" 💳 [BILLING] 1 Credit consumed for Session {manager.session_id}, User {user_id}")
-                    else:
-                        return jsonify({"status": "error", "message": "Failed to authorize session billing."}), 500
                 elif is_practice:
                     print(f" 🛠️ [PRACTICE] Sessions billing bypassed for drill.")
         except Exception as e:

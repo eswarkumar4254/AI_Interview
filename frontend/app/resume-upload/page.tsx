@@ -132,7 +132,7 @@ export default function ResumeUpload() {
         formData.append('user_id', String(user.id));
 
         try {
-            const res = await fetch('http://localhost:5000/api/upload_resume', {
+            const res = await fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/upload_resume`, {
                 method: 'POST',
                 body: formData
             });
@@ -144,7 +144,7 @@ export default function ResumeUpload() {
                 speak(msg);
                 
                 // Trigger automatic ATS analysis in the background
-                fetch('http://localhost:5000/api/analyze-resume', {
+                fetch(`${typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') : (process.env.INTERNAL_BACKEND_URL || 'http://backend:5000')}/api/analyze-resume`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ user_id: user.id })

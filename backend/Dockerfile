@@ -11,7 +11,8 @@ WORKDIR /app
 # Install system dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
-    libgl1-mesa-glx \
+    cmake \
+    libgl1 \
     libglib2.0-0 \
     libsm6 \
     libxext6 \
@@ -22,9 +23,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Copy only the requirements file first for better caching
 COPY requirements.txt .
 
-# Install Python dependencies
-# Using --no-cache-dir to keep the image slim
-RUN pip install --no-cache-dir -r requirements.txt
+# Mitigate "Bus Error" / Errno 5 during large wheel extraction by moving pip temp folder
+ENV TMPDIR=/var/tmp
+
+# Install Python dependencies with a retry loop to handle unstable network connections.
+# We let pip cache the files while retrying, then clean them up manually to keep the image slim.
+RUN pip install --default-timeout=1000 --upgrade pip setuptools wheel
+RUN for i in 1 2 3 4 5; do \
+        pip install --default-timeout=1000 -r requirements.txt && break || sleep 5; \
+    done && rm -rf /root/.cache/pip
 
 # Copy the rest of the backend application code
 COPY . .

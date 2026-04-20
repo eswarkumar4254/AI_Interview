@@ -27,7 +27,8 @@ ultralytics
 deepface
 tensorflow
 
-# ─── PyTorch ──────────────────────────────────────────────────
+# ─── PyTorch (CPU Only) ───────────────────────────────────────
+--extra-index-url https://download.pytorch.org/whl/cpu
 torch
 torchvision
 torchaudio
@@ -60,3 +61,5 @@ numba>=0.64.0
 
 # ─── Production WSGI Server ───────────────────────────────────
 gunicorn
+
+edge-tts
